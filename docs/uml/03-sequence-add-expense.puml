@@ -1,0 +1,37 @@
+@startuml sequence-add-expense
+title TheWallet - Add an expense (with budget alert)
+autonumber
+
+actor User
+boundary "React app" as UI
+control TransactionController as C
+participant TransactionService as S
+participant BudgetService as B
+database Database as DB
+
+User -> UI : enter amount, category, date
+UI -> C : POST /api/transactions (token)
+C -> C : validate token and input
+
+alt invalid input
+  C --> UI : 400 Bad Request
+  UI --> User : show error message
+else valid input
+  C -> S : add(userId, data)
+  S -> DB : insert transaction
+  DB --> S : saved transaction
+  S -> B : check(userId, categoryId, month)
+  B -> DB : read budget and month total
+  DB --> B : limit, spent
+  B --> S : AlertLevel
+  S --> C : transaction and AlertLevel
+  C --> UI : 201 Created
+
+  opt AlertLevel is WARNING or EXCEEDED
+    UI --> User : show budget alert
+  end
+
+  UI -> UI : refresh balance and dashboard
+  UI --> User : show updated values
+end
+@enduml

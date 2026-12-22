@@ -1,0 +1,27 @@
+@startuml sequence-monthly-report-v2
+title TheWallet - Generate the monthly report
+autonumber
+
+actor "Time" as Clock
+participant ReportScheduler as SCH
+participant ReportService as S
+participant "AdviceRule" as R
+database Database as DB
+
+Clock -> SCH : first day of the month
+loop for each user
+  SCH -> S : generate(userId, previousMonth)
+  S -> DB : read transactions of both months and the closing balance
+  DB --> S : transactions and balance
+  S -> DB : read the user's category budgets
+  DB --> S : budgets
+  S -> S : calculate statistics\n(totals by category, budgets exceeded)
+  loop for each rule
+    S -> R : evaluate(stats)
+    R --> S : advice or nothing
+  end
+  S -> DB : save MonthlyReport and its CategoryTotals
+  DB --> S : saved
+  S --> SCH : MonthlyReport
+end
+@enduml

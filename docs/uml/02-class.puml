@@ -1,0 +1,193 @@
+@startuml class-v2
+title TheWallet - Class diagram (MVP)
+skinparam classAttributeIconSize 0
+hide empty members
+
+package web {
+  class AuthController
+  class TransactionController
+  class RecurringController
+  class BudgetController
+  class DashboardController
+  class ReportController
+}
+
+package scheduler {
+  class RecurringScheduler
+  class ReportScheduler
+}
+
+package service {
+  class AuthService {
+    + register(name, email, password) : User
+    + login(email, password) : String
+  }
+  class TransactionService {
+    + list(userId, month) : List<Transaction>
+    + categories() : List<Category>
+    + add(userId, data : TransactionData) : TransactionResult
+    + update(userId, id, data : TransactionData) : TransactionResult
+    + delete(userId, id) : void
+  }
+  class RecurringService {
+    + create(userId, data) : RecurringItem
+    + update(userId, id, data) : RecurringItem
+    + deactivate(userId, id) : void
+    + recordDue(today : LocalDate) : void
+  }
+  class BudgetService {
+    + list(userId) : List<Budget>
+    + setLimit(userId, categoryId, limit) : Budget
+    + remove(userId, categoryId) : void
+    + check(userId, categoryId, month) : AlertLevel
+  }
+  class DashboardService {
+    + summary(userId, month) : DashboardSummary
+  }
+  class ReportService {
+    + generate(userId, month) : MonthlyReport
+    + find(userId, month) : MonthlyReport
+  }
+  interface AdviceRule {
+    + evaluate(stats : MonthlyStats) : Optional<String>
+  }
+  class OverspendingRule
+  class SubscriptionShareRule
+  class BudgetExceededRule
+}
+
+package dto {
+  class TransactionData <<input>>
+  class TransactionResult <<output>> {
+    alert : AlertLevel
+  }
+  class DashboardSummary <<output>> {
+    balance : BigDecimal
+    totalIncome : BigDecimal
+    totalExpense : BigDecimal
+  }
+  class MonthlyStats <<internal>>
+}
+
+package repository {
+  interface UserRepository
+  interface CategoryRepository
+  interface TransactionRepository
+  interface RecurringItemRepository
+  interface BudgetRepository
+  interface ReportRepository
+}
+
+package domain {
+  class User {
+    - id : Long
+    - name : String
+    - email : String
+    - passwordHash : String
+  }
+  enum TransactionType {
+    INCOME
+    EXPENSE
+  }
+  class Category {
+    - id : Long
+    - name : String
+    - type : TransactionType
+  }
+  class Transaction {
+    - id : Long
+    - label : String
+    - amount : BigDecimal
+    - date : LocalDate
+    - type : TransactionType
+  }
+  class RecurringItem {
+    - id : Long
+    - label : String
+    - amount : BigDecimal
+    - type : TransactionType
+    - paymentDay : int
+    - active : boolean
+    + occurrenceFor(month : YearMonth) : Transaction
+  }
+  class Budget {
+    - id : Long
+    - monthlyLimit : BigDecimal
+    + levelFor(spent : BigDecimal) : AlertLevel
+  }
+  enum AlertLevel {
+    NONE
+    WARNING
+    EXCEEDED
+  }
+  class MonthlyReport {
+    - id : Long
+    - month : YearMonth
+    - totalIncome : BigDecimal
+    - totalExpense : BigDecimal
+    - closingBalance : BigDecimal
+    - advice : List<String>
+  }
+  class CategoryTotal {
+    - amount : BigDecimal
+  }
+}
+
+' keep the dto package under the domain (layout only)
+Category -[hidden]down- TransactionData
+
+' web and schedulers
+AuthController --> AuthService
+TransactionController --> TransactionService
+RecurringController --> RecurringService
+BudgetController --> BudgetService
+DashboardController --> DashboardService
+ReportController --> ReportService
+RecurringScheduler --> RecurringService
+ReportScheduler --> ReportService
+ReportScheduler --> UserRepository
+
+' services
+AuthService --> UserRepository
+TransactionService --> TransactionRepository
+TransactionService --> CategoryRepository
+TransactionService --> BudgetService
+RecurringService --> RecurringItemRepository
+RecurringService --> TransactionRepository
+BudgetService --> BudgetRepository
+BudgetService --> TransactionRepository
+DashboardService --> TransactionRepository
+ReportService --> TransactionRepository
+ReportService --> BudgetRepository
+ReportService --> ReportRepository
+ReportService o--> "1..*" AdviceRule
+AdviceRule <|.. OverspendingRule
+AdviceRule <|.. SubscriptionShareRule
+AdviceRule <|.. BudgetExceededRule
+
+
+' domain
+User "1" *-- "0..*" Transaction
+User "1" *-- "0..*" RecurringItem
+User "1" *-- "0..*" Budget
+User "1" *-- "0..*" MonthlyReport
+Transaction "0..*" --> "1" Category
+RecurringItem "0..*" --> "1" Category
+Budget "0..*" --> "1" Category
+Transaction "0..*" --> "0..1" RecurringItem : created from
+Budget ..> AlertLevel
+MonthlyReport "1" *-- "0..*" CategoryTotal
+CategoryTotal "0..*" --> "1" Category
+
+note bottom of Budget
+  Unique per user and category.
+  Only for EXPENSE categories.
+end note
+note bottom of MonthlyReport
+  Unique per user and month.
+end note
+note bottom of Transaction
+  At most one per recurring item and month.
+  Same type as its category.
+end note
+@enduml

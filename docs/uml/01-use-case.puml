@@ -1,0 +1,42 @@
+@startuml use-case-v2
+title TheWallet - Use case diagram (MVP)
+left to right direction
+
+actor User
+actor "Time" as Time
+
+rectangle TheWallet {
+  usecase "Register" as Register
+  usecase "Log in" as Login
+  usecase "Log out" as Logout
+
+  usecase "Manage income" as Income
+  usecase "Manage expenses" as Expense
+  usecase "Set monthly recurrence" as Recurrence
+  usecase "View dashboard" as Dashboard
+  usecase "Manage category budgets" as Budget
+  usecase "Show budget alert" as Alert
+  usecase "View monthly report" as View
+
+  usecase "Record due recurring items" as Apply
+  usecase "Generate monthly report" as Generate
+}
+
+User --> Register
+User --> Login
+User --> Logout
+User --> Income
+User --> Expense
+User --> Dashboard
+User --> Budget
+User --> View
+
+Time --> Apply : daily
+Time --> Generate : monthly
+
+Recurrence .> Income : <<extend>>
+Recurrence .> Expense : <<extend>>
+Alert .> Expense : <<extend>>\n[spent >= 80% of budget]
+
+note "Precondition of all user use cases\nexcept Register and Log in:\nthe user is authenticated." as N
+@enduml
