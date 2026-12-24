@@ -1,4 +1,4 @@
-package ma.ensias.backend;
+package Banguir.Belkhoumani.Boudli.backend;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
